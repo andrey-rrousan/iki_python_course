@@ -61,6 +61,7 @@ class Observation:
         
         self.rmf = fits.getdata(rmf, 1)
         self.rmf_proxy = fits.getdata(rmf, 2)
+        self._create_rmf_matrix()
 
         self.bkg = fits.getdata(bkg_spec, 1)
 
@@ -155,6 +156,15 @@ class Observation:
 
         self._en_min = self.rmf_proxy['E_MIN'][self._cha_start]
         self._en_max = self.rmf_proxy['E_MAX'][self._cha_stop]
+
+    def rebin_model(self, model):
+        group_cts = []
+
+        for start, stop in zip(self._cha_start, self._cha_stop):
+            group_cts.append(sum(model[start:stop]))
+        
+        group_cts = np.array(group_cts)
+        return group_cts 
     
     def _rebin_arf(self):
         arf_bins =  ((self.arf['ENERG_LO'] >= self._en_min.reshape(-1, 1)) * (self.arf['ENERG_LO'] < self._en_max.reshape(-1, 1)))
@@ -186,7 +196,7 @@ class Observation:
 
             rmf_matrix[i][chosen_channel] = self.rmf['MATRIX'][i]
 
-        self._rmf_matrix = rmf_matrix
+        self.rmf_matrix = rmf_matrix.T
 
     def plot_rmf(self):
         if not hasattr(self, '_rmf_matrix'):
@@ -196,7 +206,7 @@ class Observation:
 
         plt.pcolormesh([*self.rmf['ENERG_LO'], self.rmf['ENERG_HI'][-1]],
                        range(-1, self.src['CHANNEL'][-1]+1),
-                       self._rmf_matrix.T,
+                       self.rmf_matrix,
                        norm=SymLogNorm(1e-4, vmin=0, vmax=0.1))
         
         plt.xlabel('Energy, keV')
